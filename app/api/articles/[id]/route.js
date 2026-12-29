@@ -1,95 +1,102 @@
-// app/api/events/[id]/route.js
+// app/api/articles/[id]/route.js
 import { NextResponse } from 'next/server';
 import { connectDB } from '../../../../lib/config/db';
-import Event from '../../../../lib/models/EventModel';
+import Article from '../../../../lib/models/ArticleModel';
 import Account from '../../../../lib/models/AccountModel';
 
-// GET - Fetch single event
+// GET - Fetch single article
 export async function GET(request, { params }) {
   try {
     await connectDB();
-
+    
     const { id } = params;
-
+    
     if (!id) {
       return NextResponse.json(
-        { error: 'Event ID is required' },
+        { error: 'Article ID is required' },
         { status: 400 }
       );
     }
 
-    const event = await Event.findById(id).populate('createdBy', 'name email');
-
-    if (!event) {
+    const article = await Article.findById(id).populate('createdBy', 'name email');
+    
+    if (!article) {
       return NextResponse.json(
-        { error: 'Event not found' },
+        { error: 'Article not found' },
         { status: 404 }
       );
     }
 
     return NextResponse.json({
       success: true,
-      event
+      article
     });
 
   } catch (error) {
-    console.error('❌ Get event error:', error);
+    console.error('❌ Get article error:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch event' },
+      { error: 'Failed to fetch article' },
       { status: 500 }
     );
   }
 }
 
-// PUT - Update event
+// PUT - Update article
 export async function PUT(request, { params }) {
   try {
     await connectDB();
-
+    
     const { id } = params;
     const body = await request.json();
-
+    
     if (!id) {
       return NextResponse.json(
-        { error: 'Event ID is required' },
+        { error: 'Article ID is required' },
         { status: 400 }
       );
     }
 
-    const { title, location, date, tags, imageUrl, description } = body;
+    const {
+      title,
+      author,
+      date,
+      tags,
+      imageUrl,
+      content
+    } = body;
 
     // Validation
-    if (!title || !location || !date) {
+    if (!title || !author || !content) {
       return NextResponse.json(
-        { error: 'Title, location, and date are required fields' },
+        { error: 'Title, author, and content are required fields' },
         { status: 400 }
       );
     }
 
-    // Check if event exists
-    const existingEvent = await Event.findById(id);
-    if (!existingEvent) {
+    // Check if article exists
+    const existingArticle = await Article.findById(id);
+    if (!existingArticle) {
       return NextResponse.json(
-        { error: 'Event not found' },
+        { error: 'Article not found' },
         { status: 404 }
       );
     }
 
-    // Check for duplicates (same title + date)
-    const duplicateEvent = await Event.findOne({
+    // Check if another article with same title and author exists (excluding current article)
+    const duplicateArticle = await Article.findOne({ 
       _id: { $ne: id },
-      title: { $regex: new RegExp(`^${title}$`, 'i') },
-      date: new Date(date)
+      title: { $regex: new RegExp(`^${title}$`, 'i') }, 
+      author: { $regex: new RegExp(`^${author}$`, 'i') }
     });
-
-    if (duplicateEvent) {
+    
+    if (duplicateArticle) {
       return NextResponse.json(
-        { error: 'An event with this title and date already exists' },
+        { error: 'An article with this title and author already exists' },
         { status: 409 }
       );
     }
 
-    // Process tags
+    // Process tags - ensure it's an array and clean up
     let processedTags = [];
     if (tags) {
       if (Array.isArray(tags)) {
@@ -99,31 +106,31 @@ export async function PUT(request, { params }) {
       }
     }
 
-    // Update event
-    const updatedEvent = await Event.findByIdAndUpdate(
+    // Update article
+    const updatedArticle = await Article.findByIdAndUpdate(
       id,
       {
         title: title.trim(),
-        location: location.trim(),
-        date: new Date(date),
+        author: author.trim(),
+        date: date ? new Date(date) : existingArticle.date,
         tags: processedTags,
         imageUrl: imageUrl?.trim() || null,
-        description: description.trim()
+        content: content.trim()
       },
       { new: true, runValidators: true }
     ).populate('createdBy', 'name email');
 
-    console.log('✅ Event updated successfully:', updatedEvent._id);
+    console.log('✅ Article updated successfully:', updatedArticle._id);
 
     return NextResponse.json({
       success: true,
-      message: 'Event updated successfully',
-      event: updatedEvent
+      message: 'Article updated successfully',
+      article: updatedArticle
     });
 
   } catch (error) {
-    console.error('❌ Update event error:', error);
-
+    console.error('❌ Update article error:', error);
+    
     if (error.name === 'ValidationError') {
       const validationErrors = Object.values(error.errors).map(err => err.message);
       return NextResponse.json(
@@ -133,49 +140,49 @@ export async function PUT(request, { params }) {
     }
 
     return NextResponse.json(
-      { error: 'Failed to update event' },
+      { error: 'Failed to update article' },
       { status: 500 }
     );
   }
 }
 
-// DELETE - Delete event
+// DELETE - Delete article
 export async function DELETE(request, { params }) {
   try {
     await connectDB();
-
-    const { id } = await params;
-
+    
+    const { id } = params;
+    
     if (!id) {
       return NextResponse.json(
-        { error: 'Event ID is required' },
+        { error: 'Article ID is required' },
         { status: 400 }
       );
     }
 
-    // Check if event exists
-    const event = await Event.findById(id);
-    if (!event) {
+    // Check if article exists
+    const article = await Article.findById(id);
+    if (!article) {
       return NextResponse.json(
-        { error: 'Event not found' },
+        { error: 'Article not found' },
         { status: 404 }
       );
     }
 
-    // Delete the event
-    await Event.findByIdAndDelete(id);
+    // Delete the article
+    await Article.findByIdAndDelete(id);
 
-    console.log('✅ Event deleted successfully:', id);
+    console.log('✅ Article deleted successfully:', id);
 
     return NextResponse.json({
       success: true,
-      message: 'Event deleted successfully'
+      message: 'Article deleted successfully'
     });
 
   } catch (error) {
-    console.error('❌ Delete event error:', error);
+    console.error('❌ Delete article error:', error);
     return NextResponse.json(
-      { error: 'Failed to delete event' },
+      { error: 'Failed to delete article' },
       { status: 500 }
     );
   }

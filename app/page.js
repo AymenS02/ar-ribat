@@ -1,20 +1,19 @@
 import Header from "/components/header/Header";
-import Hero from "../components/LandingPage/Hero.jsx";
-import Events from "../components/LandingPage/Events.jsx";
-import WeeklyPrograms from "../components/LandingPage/WeeklyPrograms.jsx";
-import GetInvolved from "../components/LandingPage/GetInvolved.jsx";
-import Newsletter from "../components/LandingPage/Newsletter.jsx";
+import AboutUs from "../components/LandingPage/AboutUs";
+import Hero from "../components/LandingPage/Hero";
+import KnowledgeResources from "../components/LandingPage/KnowledgeResources";
+import Contact from "../components/LandingPage/Contact";
 import Footer from "../components/footer/Footer";
+
 
 export default function Home() {
   return (
     <>
       <Header />
       <Hero />
-      <Events />
-      <WeeklyPrograms />
-      <GetInvolved />
-      <Newsletter />
+      <AboutUs />
+      <KnowledgeResources />
+      <Contact />
       <Footer />
     </>
   );

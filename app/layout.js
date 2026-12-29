@@ -8,10 +8,10 @@ const nunitoSans = Nunito({
 
 
 export const metadata = {
-  title: "MAH Youth",
+  title: "Ar Ribat Foundation",
   description: "A platform dedicated to educating muslims world-wide.",
   icons: {
-    icon: "/logo.png", // can also use .png or .svg
+    icon: "/favicon.png", // can also use .png or .svg
   },
 };
 

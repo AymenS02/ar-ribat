@@ -1,14 +1,14 @@
-// app/api/events/route.js
+// app/api/articles/route.js
 import { NextResponse } from 'next/server';
 import { connectDB } from '../../../lib/config/db';
-import Event from '../../../lib/models/EventModel';
+import Article from '../../../lib/models/ArticleModel';
 import Account from '../../../lib/models/AccountModel';
 
-// GET - Fetch all events
+// GET - Fetch all articles
 export async function GET(request) {
   try {
     await connectDB();
-
+    
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
     const tags = searchParams.get('tags') || '';
@@ -18,31 +18,34 @@ export async function GET(request) {
 
     // Build search query
     let query = {};
+    
     if (search) {
       query.$or = [
         { title: { $regex: search, $options: 'i' } },
-        { location: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } }
+        { author: { $regex: search, $options: 'i' } },
+        { content: { $regex: search, $options: 'i' } }
       ];
     }
-
+    
     if (tags && tags !== 'all') {
+      // Handle multiple tags separated by comma
       const tagArray = tags.split(',').map(tag => tag.trim());
       query.tags = { $in: tagArray };
     }
 
-    // Fetch events with pagination and populate createdBy
-    const events = await Event.find(query)
+    // Fetch articles with pagination and populate createdBy
+    const articles = await Article.find(query)
       .populate('createdBy', 'name email')
-      .sort({ date: -1 })
+      .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit);
 
-    const total = await Event.countDocuments(query);
-
+    // Get total count for pagination
+    const total = await Article.countDocuments(query);
+    
     return NextResponse.json({
       success: true,
-      events,
+      articles,
       pagination: {
         page,
         limit,
@@ -52,30 +55,39 @@ export async function GET(request) {
     });
 
   } catch (error) {
-    console.error('❌ Get events error:', error);
+    console.error('❌ Get articles error:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch events' },
+      { error: 'Failed to fetch articles' },
       { status: 500 }
     );
   }
 }
 
-// POST - Create new event
+// POST - Create new article
 export async function POST(request) {
   try {
     await connectDB();
     
     const body = await request.json();
-    const { title, location, date, tags, imageUrl, description, createdBy } = body;
+    const {
+      title,
+      author,
+      date,
+      tags,
+      imageUrl,
+      content,
+      createdBy
+    } = body;
 
-    if (!title || !location || !date) {
+    // Validation
+    if (!title || !author || !content) {
       return NextResponse.json(
-        { error: 'Title, location, and date are required fields' },
+        { error: 'Title, author, and content are required fields' },
         { status: 400 }
       );
     }
 
-    // Validate createdBy user
+    // Validate that createdBy user exists
     if (createdBy) {
       const user = await Account.findById(createdBy);
       if (!user) {
@@ -86,20 +98,20 @@ export async function POST(request) {
       }
     }
 
-    // Check if an event with same title and date exists
-    const existingEvent = await Event.findOne({
-      title: { $regex: new RegExp(`^${title}$`, 'i') },
-      date: new Date(date)
+    // Check if article with same title and author already exists
+    const existingArticle = await Article.findOne({ 
+      title: { $regex: new RegExp(`^${title}$`, 'i') }, 
+      author: { $regex: new RegExp(`^${author}$`, 'i') }
     });
-
-    if (existingEvent) {
+    
+    if (existingArticle) {
       return NextResponse.json(
-        { error: 'An event with this title and date already exists' },
+        { error: 'An article with this title and author already exists' },
         { status: 409 }
       );
     }
 
-    // Process tags
+    // Process tags - ensure it's an array and clean up
     let processedTags = [];
     if (tags) {
       if (Array.isArray(tags)) {
@@ -109,33 +121,32 @@ export async function POST(request) {
       }
     }
 
-    // Create event
-    const newEvent = new Event({
+    // Create new article
+    const newArticle = new Article({
       title: title.trim(),
-      location: location.trim(),
-      date: new Date(date),
+      author: author.trim(),
+      date: date ? new Date(date) : new Date(),
       tags: processedTags,
       imageUrl: imageUrl?.trim() || null,
-      description: description.trim(),
-      createdBy: createdBy || null,
-      startTime: body.startTime || '09:00 AM',
-      endTime: body.endTime || '05:00 PM',
-      category: body.category || 'General',
+      content: content.trim(),
+      createdBy: createdBy || null
     });
 
-    const savedEvent = await newEvent.save();
-    await savedEvent.populate('createdBy', 'name email');
+    const savedArticle = await newArticle.save();
+    
+    // Populate the createdBy field for response
+    await savedArticle.populate('createdBy', 'name email');
 
-    console.log('✅ Event created successfully:', savedEvent._id);
+    console.log('✅ Article created successfully:', savedArticle._id);
 
     return NextResponse.json({
       success: true,
-      message: 'Event created successfully',
-      event: savedEvent
+      message: 'Article created successfully',
+      article: savedArticle
     }, { status: 201 });
 
   } catch (error) {
-    console.error('❌ Create event error:', error);
+    console.error('❌ Create article error:', error);
     
     if (error.name === 'ValidationError') {
       const validationErrors = Object.values(error.errors).map(err => err.message);
@@ -146,24 +157,24 @@ export async function POST(request) {
     }
 
     return NextResponse.json(
-      { error: 'Failed to create event' },
+      { error: 'Failed to create article' },
       { status: 500 }
     );
   }
 }
 
-// PUT - Update event (handled in /api/events/[id])
+// PUT - Update article (handled in individual article route)
 export async function PUT() {
   return NextResponse.json(
-    { error: 'Use /api/events/[id] for updating specific events' },
+    { error: 'Use /api/articles/[id] for updating specific articles' },
     { status: 405 }
   );
 }
 
-// DELETE - Delete event (handled in /api/events/[id])
+// DELETE - Delete multiple articles (handled in individual article route for single delete)
 export async function DELETE() {
   return NextResponse.json(
-    { error: 'Use /api/events/[id] for deleting specific events' },
+    { error: 'Use /api/articles/[id] for deleting specific articles' },
     { status: 405 }
   );
 }
